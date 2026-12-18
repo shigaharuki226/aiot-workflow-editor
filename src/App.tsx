@@ -1,33 +1,53 @@
 import { useCallback, useState } from "react";
 import {
   ReactFlow,
+  ReactFlowProvider,
   Background,
   Controls,
+  Panel,
   addEdge,
   applyNodeChanges,
   applyEdgeChanges,
-  type Node,
+  useReactFlow,
   type Edge,
   type NodeChange,
   type EdgeChange,
   type Connection,
+  type XYPosition,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { nodeTypes, type AppNode, type AppNodeType } from "./nodes";
 
-const initialNodes: Node[] = [
-  { id: "1", position: { x: 0, y: 0 }, data: { label: "入力" } },
-  { id: "2", position: { x: 250, y: 0 }, data: { label: "AI処理" } },
-  { id: "3", position: { x: 500, y: 0 }, data: { label: "出力" } },
+const initialNodes: AppNode[] = [
+  { id: "1", type: "inputNode", position: { x: 0, y: 0 }, data: { label: "問い合わせ文", text: "" } },
+  { id: "2", type: "aiNode", position: { x: 260, y: 0 }, data: { label: "要約", model: "", prompt: "" } },
+  { id: "3", type: "outputNode", position: { x: 520, y: 0 }, data: { label: "結果表示", format: "text" } },
 ];
 
-const initialEdges: Edge[] = [{ id: "e1-2", source: "1", target: "2" }];
+const initialEdges: Edge[] = [
+  { id: "e1-2", source: "1", target: "2" },
+  { id: "e2-3", source: "2", target: "3" },
+];
 
-export default function App() {
-  const [nodes, setNodes] = useState<Node[]>(initialNodes);
+function createNode(type: AppNodeType, position: XYPosition): AppNode {
+  const id = `${type}-${Date.now()}`;
+  switch (type) {
+    case "inputNode":
+      return { id, type, position, data: { label: "入力", text: "" } };
+    case "aiNode":
+      return { id, type, position, data: { label: "AI処理", model: "", prompt: "" } };
+    case "outputNode":
+      return { id, type, position, data: { label: "出力", format: "text" } };
+  }
+}
+
+function Flow() {
+  const [nodes, setNodes] = useState<AppNode[]>(initialNodes);
   const [edges, setEdges] = useState<Edge[]>(initialEdges);
+  const { screenToFlowPosition } = useReactFlow();
 
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
+    (changes: NodeChange<AppNode>[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
     [],
   );
   const onEdgesChange = useCallback(
@@ -38,20 +58,50 @@ export default function App() {
     (connection: Connection) => setEdges((eds) => addEdge(connection, eds)),
     [],
   );
+  const addNode = useCallback(
+    (type: AppNodeType) => {
+      const center = screenToFlowPosition({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      });
+      setNodes((nds) => {
+        const offset = (nds.length % 5) * 20;
+        const position = { x: center.x - 80 + offset, y: center.y - 40 + offset };
+        return [...nds, createNode(type, position)];
+      });
+    },
+    [screenToFlowPosition],
+  );
 
   return (
     <div style={{ width: "100vw", height: "100vh" }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
+        nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         fitView
       >
+        <Panel position="top-left">
+          <div className="toolbar">
+            <button onClick={() => addNode("inputNode")}>＋ 入力</button>
+            <button onClick={() => addNode("aiNode")}>＋ AI処理</button>
+            <button onClick={() => addNode("outputNode")}>＋ 出力</button>
+          </div>
+        </Panel>
         <Background />
         <Controls />
       </ReactFlow>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ReactFlowProvider>
+      <Flow />
+    </ReactFlowProvider>
   );
 }
