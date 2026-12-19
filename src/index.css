@@ -27,3 +27,26 @@ html, body, #root {
   background: #fff;
   cursor: pointer;
 }
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+}
+.settings-title { font-size: 14px; font-weight: bold; }
+.settings label { display: flex; flex-direction: column; gap: 4px; color: #444; }
+.settings input,
+.settings textarea,
+.settings select {
+  padding: 6px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font: inherit;
+}
+.settings textarea { min-height: 80px; resize: vertical; }

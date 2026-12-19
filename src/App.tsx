@@ -17,6 +17,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { nodeTypes, type AppNode, type AppNodeType } from "./nodes";
+import { SettingsPanel } from "./SettingsPanel";
 
 const initialNodes: AppNode[] = [
   { id: "1", type: "inputNode", position: { x: 0, y: 0 }, data: { label: "問い合わせ文", text: "" } },
@@ -46,6 +47,8 @@ function Flow() {
   const [edges, setEdges] = useState<Edge[]>(initialEdges);
   const { screenToFlowPosition } = useReactFlow();
 
+  const selectedNode = nodes.find((node) => node.selected);
+
   const onNodesChange = useCallback(
     (changes: NodeChange<AppNode>[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
     [],
@@ -72,6 +75,16 @@ function Flow() {
     },
     [screenToFlowPosition],
   );
+  const updateNodeData = useCallback(
+    (id: string, data: Partial<AppNode["data"]>) => {
+      setNodes((nds) =>
+        nds.map((node) =>
+          node.id === id ? ({ ...node, data: { ...node.data, ...data } } as AppNode) : node,
+        ),
+      );
+    },
+    [],
+  );
 
   return (
     <div style={{ width: "100vw", height: "100vh" }}>
@@ -91,6 +104,11 @@ function Flow() {
             <button onClick={() => addNode("outputNode")}>＋ 出力</button>
           </div>
         </Panel>
+        {selectedNode && (
+          <Panel position="top-right">
+            <SettingsPanel node={selectedNode} onChange={updateNodeData} />
+          </Panel>
+        )}
         <Background />
         <Controls />
       </ReactFlow>
