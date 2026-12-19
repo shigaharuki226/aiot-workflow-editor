@@ -1,32 +1,102 @@
-# React + TypeScript + Vite
+# aiot-workflow-editor
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React Flow を用いた、AI処理ワークフローのビジュアルエディタです。
+「入力」「AI処理」「出力」の3種類のノードを画面上で配置・接続し、処理の流れを組み立てることができます。作成したワークフローは JSON で書き出し・読み込みが可能です。
 
-Currently, two official plugins are available:
+## 機能
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| 機能 | 内容 |
+|---|---|
+| ノードの種類 | 入力 / AI処理 / 出力 の3種類（色と表示項目で区別） |
+| ノードの追加 | 画面左上のボタンから、表示中の画面中央に追加 |
+| 移動・削除 | ドラッグで移動、選択して Backspace で削除（接続中のエッジも削除） |
+| 接続 | ノードのハンドル同士をドラッグして接続 |
+| 設定の編集 | ノードを選択すると右上に設定パネルを表示し、内容を編集 |
+| JSON 書き出し | 現在のワークフローを `workflow.json` としてダウンロード |
+| JSON 読み込み | 保存した JSON を読み込み、ワークフローを復元 |
 
-## React Compiler
+### ノードごとの設定項目
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| ノード | 設定項目 | 接続 |
+|---|---|---|
+| 入力 | 名前、入力する文章 | 出力側のみ |
+| AI処理 | 名前、モデル、AIへの指示 | 入力側・出力側 |
+| 出力 | 名前、出力形式（テキスト / Markdown / JSON） | 入力側のみ |
 
-## Expanding the Oxlint configuration
+## 技術スタック
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+- React + TypeScript
+- Vite
+- React Flow（`@xyflow/react` v12）
+
+React Flow は v13 が公開されていますが、破壊的変更を含み情報も少ないため、ドキュメントの揃っている v12 系を採用しています。
+
+## 動作環境
+
+- Node.js 20 以上
+- GitHub Codespaces で動作を確認しています
+
+## セットアップと起動
+
+```bash
+npm install
+npm run dev
+```
+
+ブラウザで表示された URL（既定では http://localhost:5173 ）を開きます。
+
+本番用ビルド（型チェックを含む）:
+
+```bash
+npm run build
+```
+
+## 使い方
+
+1. 左上のボタンでノードを追加し、ドラッグで配置します。
+2. ノード右側のハンドルから、次のノードの左側のハンドルへドラッグして接続します。
+3. ノードをクリックすると右上に設定パネルが表示され、内容を編集できます。
+4. 「JSONを書き出す」で現在のワークフローを保存します。
+5. 「JSONを読み込む」で保存したファイルを選ぶと、ワークフローが復元されます。
+
+## JSON フォーマット
 
 ```json
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  "version": 1,
+  "nodes": [
+    { "id": "1", "type": "inputNode", "position": { "x": 0, "y": 0 }, "data": { "label": "問い合わせ文", "text": "" } },
+    { "id": "2", "type": "aiNode", "position": { "x": 260, "y": 0 }, "data": { "label": "要約", "model": "", "prompt": "3行で要約してください" } },
+    { "id": "3", "type": "outputNode", "position": { "x": 520, "y": 0 }, "data": { "label": "結果表示", "format": "text" } }
+  ],
+  "edges": [
+    { "id": "e1-2", "source": "1", "target": "2" },
+    { "id": "e2-3", "source": "2", "target": "3" }
+  ]
 }
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+- `version`: ファイル形式のバージョン。将来の形式変更時の判別用です。
+- `nodes`: ノードの一覧。`type` は `inputNode` / `aiNode` / `outputNode` のいずれかです。
+- `edges`: 接続の一覧。`source` から `target` へ接続します。
+
+## 実装のポイント
+
+- **ノードの種類を型で区別**: ノードを `type` をキーとした判別可能なユニオン型（`AppNode`）で定義し、種類ごとに `data` の形を型で保証しています。設定パネルも `type` で分岐し、種類に応じた項目のみを表示します。
+- **接続方向の制約**: ハンドルの配置（入力は source のみ、出力は target のみ）により、逆方向の接続ができない構造にしています。
+- **画面中央への追加**: `screenToFlowPosition` で画面座標をフロー座標に変換し、ズームやパン後でも表示中の画面中央にノードを追加します。
+- **状態の一元管理**: ノードとエッジは `App` 側の state で管理し、React Flow からの変更通知を `applyNodeChanges` / `applyEdgeChanges` で反映しています。設定パネルの編集も同じ state を更新するため、ノードの表示に即時反映されます。
+- **JSON の保存内容を限定**: 書き出し時は `id` / `type` / `position` / `data`（エッジは `id` / `source` / `target`）のみを保存し、選択状態や描画サイズなどの実行時情報は含めません。
+- **読み込み時の検証**: 読み込んだ JSON は `unknown` として受け取り、`nodes` / `edges` が配列であること、ノードの種類が既知のものであることを確認してから反映します。不正なファイルの場合は理由を画面に表示します。
+
+## ファイル構成
+
+```
+src/
+├── main.tsx            # エントリーポイント
+├── App.tsx             # 画面全体、ノード・エッジの状態管理、追加・JSON入出力
+├── nodes.tsx           # 3種類のカスタムノードと型定義
+├── SettingsPanel.tsx   # 選択中ノードの設定パネル
+├── workflowFile.ts     # JSON の書き出し用変換と、読み込み時の検証
+└── index.css           # スタイル
+```
